@@ -1,140 +1,169 @@
-# 🚀 auto-docs v1.0.0-20-g4b4fc02 (main) 사용설명서 & 시스템 명세서
+# 🚀 auto-docs v1.0.0-21-gb6553fd (main) User Guide & Technical Specification
 
-> **[개요 요약]**: 이 프로젝트는 AI 에이전트와 Model Context Protocol(MCP)을 활용하여 소스코드 및 Git Diff를 자동으로 분석하고, 기술 문서를 생성하여 GitHub/GitLab Wiki 또는 소스 저장소 내 `docs/` 디렉토리에 자동으로 배포하는 자동화 시스템입니다.
+> **[Executive Summary]**: auto-docs is an enterprise-grade AI technical documentation engine that leverages Google Gemini/Gemma 4 and the Model Context Protocol (MCP) to automatically analyze source code and Git diffs, generating and deploying comprehensive technical manuals to GitHub/GitLab Wikis or repository documentation folders.
 > 
-> * **프로젝트 버전 (Version)**: `v1.0.0-20-g4b4fc02`
-> * **대상 브랜치 (Git Branch)**: `main`
-> * **최종 업데이트 일시 (Last Updated)**: 2026-10-31 17:39:53 KST
+> * **Project Version**: `v1.0.0-21-gb6553fd`
+> * **Target Branch**: `main`
+> * **Last Updated**: 2026-10-31 09:18:56 UTC / 2026-10-31 18:18:56 KST
 
-## 📖 1. 개요 및 주요 기능 (Overview & Key Features)
-- **프로젝트 개요**: 개발자의 코드 변경 사항을 AI가 실시간으로 분석하여 기술 문서를 최신화합니다. 특히 Wiki 저장소가 활성화되지 않은 환경에서도 문서를 안전하게 배포할 수 있도록 **유연한 배포 모드(Deploy Mode)** 기능을 강화하였습니다.
-- **주요 기능 (Key Features)**:
-  - **AI 기반 심층 분석**: `pkg/analyzer`를 통해 변경된 코드의 맥락과 프로젝트 구조를 파악합니다.
-  - **MCP 표준 통합**: MCP Client/Server/Orchestrator를 통해 외부 도구 및 LLM(Gemini/Gemma)과 표준화된 방식으로 연동됩니다.
-  - **지능형 배포 전략 (Dual Deployment Modes)**:
-    - **Mode A (Wiki-only)**: 기본 모드로, 대상 Wiki 저장소 접근 실패 시 로컬(`./wiki_output/`)에 저장합니다.
-    - **Mode B (Repo-docs push)**: Wiki 접근 실패 시, 현재 저장소의 `docs/Home.md` 경로로 문서를 직접 커밋 및 푸시하여 코드와 문서를 동기화합니다.
-  - **실시간 컨텍스트 보완**: DuckDuckGo 검색을 통해 최신 기술 트렌드 및 외부 라이브러리 정보를 문서에 반영합니다.
+## 📖 1. Overview & Key Features
+- **Project Overview**: The system automates the tedious process of keeping technical documentation in sync with code changes. By integrating with CI/CD pipelines, it inspects every commit, enriches the context via live web search (DuckDuckGo), and produces high-quality Markdown documentation that respects existing content through incremental reconciliation.
+- **Key Features**:
+  - **Dual Deployment Modes**: 
+    - **Mode A (Wiki-only)**: Targets the dedicated Git repository of a GitHub/GitLab Wiki.
+    - **Mode B (Repo-docs)**: Automatically commits and pushes documentation to the `docs/Home.md` path within the source repository, providing a reliable fallback if Wikis are uninitialized.
+  - **MCP (Model Context Protocol) Integration**: Operates as a standard JSON-RPC 2.0 Stdio server, allowing AI agents (like Claude Desktop or IDE-based agents) to use `auto-docs` as a tool for code analysis, file reading, and web searching.
+  - **Incremental Context Reconciliation**: Unlike standard generators that overwrite files, this system fetches the existing `Home.md` from the Wiki first, ensuring that previous documentation context is maintained and updated rather than replaced.
+  - **Live Web Enrichment**: Uses DuckDuckGo search to pull the latest technical context regarding frameworks and libraries used in the diff, ensuring documentation is contextually accurate.
 
-## 🏗️ 2. 시스템 아키텍처 & 워크플로우 (Architecture & Workflow)
+## 🏗️ 2. System Architecture & Workflow
 
-### 2.1. 아키텍처 구조도
+### 2.1. Architecture Diagram
 ```mermaid
-graph TD
-    A[Git Push / CI Trigger] --> B[Agent & Analyzer]
-    B --> C{MCP Orchestrator}
-    C --> D[MCP Client]
-    C --> E[MCP Server]
-    D --> F[Searcher / External Tools]
-    B --> G[Wiki Deployer]
-    G --> H{Wiki Repo Found?}
-    H -- Yes --> I[Deploy to Wiki via gh/glab CLI]
-    H -- No --> J{Deploy Mode?}
-    J -- Mode A: Wiki-only --> K[Fallback: Save to ./wiki_output/Home.md]
-    J -- Mode B: Repo-docs --> L[Auto-commit & Push to docs/Home.md]
-    I --> M[Final Documentation]
-    K --> M
-    L --> M
+flowchart TD
+    subgraph Trigger_Layer [Trigger & Interface]
+        A[Git Push / CI Event] -->|Default| C[Generator Engine]
+        A -->|--mcp-server| B[Stdio MCP Server]
+        Local[Local CLI] --> C
+    end
+
+    subgraph Analysis_Layer [Analysis & Enrichment]
+        C --> D[CodeAnalyzer: Git Diff & AST]
+        C --> E[DuckDuckGoSearcher: Live Web Context]
+        C --> F[WikiDeployer: Fetch Existing Docs]
+    end
+
+    subgraph AI_Synthesis_Layer [AI Synthesis]
+        D & E & F --> G[Gemini / Gemma 4 Client]
+        G -->|Prompt Engineering| H[Markdown Report Generation]
+    end
+
+    subgraph Deployment_Layer [Publishing & Deployment]
+        H --> I{Deploy Mode?}
+        I -->|Option A: Wiki-Only| J[gh/glab CLI / Git Push to *.wiki.git]
+        I -->|Option B: Repo-Docs| K[Auto-Commit to docs/Home.md]
+        I -->|Fallback| L[Local ./wiki_output/Home.md]
+    end
 ```
 
-### 2.2. 핵심 컴포넌트
-- **Agent (`pkg/agent`)**: 분석부터 배포까지의 전체 생명주기를 관리합니다.
-- **Analyzer (`pkg/analyzer`)**: Git Diff 및 소스 코드를 읽어 기술적 핵심을 추출합니다.
-- **MCP Orchestrator (`pkg/mcp`)**: MCP 프로토콜을 사용하여 AI 모델과 도구 간의 메시지 교환을 중개합니다.
-- **Wiki Deployer (`pkg/wiki`)**: 배포 대상(Wiki 또는 Repo Docs)을 결정하고 실제 Git 작업을 수행합니다.
+### 2.2. Core Components
+- **Agent (`pkg/agent`)**: The orchestrator of the AI lifecycle. It handles prompt construction, manages the Gemini API interaction, and implements the `cleanReportOutput` logic to ensure pure Markdown is returned.
+- **Analyzer (`pkg/analyzer`)**: Responsible for deep code inspection. It extracts Git diffs, reads source file contents, and summarizes project metadata.
+- **MCP Orchestrator & Server (`pkg/mcp`, `pkg/mcpserver`)**: Implements the Model Context Protocol. It exposes the system's capabilities (search, read, diff) as standardized tools for LLM consumers.
+- **Wiki Deployer (`pkg/wiki`)**: Manages the complexities of Git transport. It handles authentication token injection (e.g., converting `gitlab-ci-token` to `oauth2` with a PAT) and decides whether to push to a remote Wiki or the local repository.
+- **Searcher (`pkg/searcher`)**: A specialized module for real-time web querying via DuckDuckGo to supplement the LLM's internal knowledge.
 
-## ⚡ 3. 빠른 시작 가이드 (Quick Start Guide)
+## ⚡ 3. Quick Start Guide
 
-### 3.1. 사전 요구사항 (Prerequisites)
-- **Runtime**: Go 1.26 이상
-- **Container**: Docker 24+
-- **CLI Tools**: `git`, `gh` (GitHub용), `glab` (GitLab용)
-- **API Key**: Gemini API Key (또는 Google AI Studio Key)
+### 3.1. Prerequisites
+- **Runtime**: Go 1.26+
+- **Containerization**: Docker 24.0+ (for CI/CD and isolated execution)
+- **CLI Tools**: `git`, `gh` (GitHub CLI), or `glab` (GitLab CLI)
+- **API Access**: A valid Google AI Studio / Gemini API Key.
 
-### 3.2. 환경 변수 및 설정 (Environment Variables)
-| 환경 변수명 | 필수 여부 | 기본값 | 설명 |
+### 3.2. Environment Variables & Configurations
+| Variable | Required | Default | Description |
 | :--- | :---: | :--- | :--- |
-| `WIKI_TYPE` | 필수 | `github` | `github` 또는 `gitlab` 지정 |
-| `WIKI_REPO_URL` | 필수 | - | 배포 대상 Wiki의 Git 클론 URL |
-| `GEMINI_API_KEY` | 필수 | - | AI 분석을 위한 API 키 |
-| `DEPLOY_MODE` | 선택 | `A` | `A` (Wiki-only) 또는 `B` (Repo-docs push) |
-| `DEPLOY_FALLBACK_MODE` | 선택 | `A` | `DEPLOY_MODE`가 없을 때 참조할 대체 변수 |
-| `DOCS_LANGUAGE` | 선택 | `ko` | 문서 작성 언어 (`ko`, `en` 등) |
+| `GEMINI_API_KEY` | **Yes** | *None* | API key for Google AI Studio / Gemini models. |
+| `WIKI_TYPE` | No | `github` | Target platform: `github` or `gitlab`. |
+| `WIKI_REPO_URL` | No | *Auto-detected* | The Git URL of the Wiki repository. |
+| `DEPLOY_MODE` | No | `A` | `A` for Wiki-only, `B` or `repo-docs` for source repo `docs/`. |
+| `DOCS_LANGUAGE` | No | `en` | Output language (`en`, `ko`, `ja`, `zh`, etc.). |
+| `GEMINI_MODEL` | No | `gemma-4-26b-a4b-it` | The specific Gemini/Gemma model to invoke. |
+| `GITHUB_TOKEN` | No | `${{ github.token }}` | Token for GitHub Wiki deployment. |
+| `GITLAB_TOKEN` | No | *None* | Token for GitLab Wiki/Project deployment. |
 
-### 3.3. 실행 방법 (Usage Commands)
+### 3.3. Usage Commands
 
-- **CLI 실행 (로컬 개발용)**:
-  ```bash
-  # 기본 모드 (Mode A) 실행
-  go run main.go
+#### CLI Execution (Local/Development)
+```bash
+# 1. Set your API Key
+export GEMINI_API_KEY="your_api_key_here"
 
-  # 배포 모드를 Mode B (Repo-docs push)로 지정하여 실행
-  go run main.go -mode B
-  # 또는 별칭 사용
-  go run main.go -deploy-mode repo-docs
-  ```
+# 2. Generate default documentation (English, Mode A)
+go run main.go
 
-- **Docker 실행**:
-  ```bash
-  docker run -e WIKI_TYPE=github \
-             -e WIKI_REPO_URL=https://github.com/user/repo.wiki.git \
-             -e DEPLOY_MODE=B \
-             -e GEMINI_API_KEY=your_key \
-             auto-docs
-  ```
+# 3. Generate documentation in Korean and use Repo-Docs mode
+go run main.go -lang ko -mode B
+```
 
-- **MCP Server 실행**:
-  ```bash
-  go run main.go --mcp-server
-  ```
+#### Docker Execution
+```bash
+docker run --rm \
+  -e GEMINI_API_KEY="your_api_key_here" \
+  -e DEPLOY_MODE="B" \
+  -v $(pwd):/app/repo \
+  -e REPO_PATH="/app/repo" \
+  registry.gitlab.com/mireu-workflow/auto-docs:latest
+```
 
-## 🔍 4. 상세 모듈 및 API/MCP 명세 (Module & API Specification)
+#### MCP Server Mode
+To use `auto-docs` as a tool within Claude Desktop or other MCP-compatible clients:
+```bash
+# Add this to your mcp_config.json
+{
+  "mcpServers": {
+    "auto-docs": {
+      "command": "/path/to/auto-docs-binary",
+      "args": ["--mcp-server"],
+      "env": {
+        "REPO_PATH": "/your/project/path",
+        "GEMINI_API_KEY": "your_key"
+      }
+    }
+  }
+}
+```
 
-### 4.1. 주요 패키지 및 구조체
-#### `pkg/config`
-- **`Config` 구조체**: 시스템의 모든 설정을 담고 있습니다.
-  - `DeployMode (string)`: `"A"` (Wiki 전용) 또는 `"B"` (저장소 내 `docs/` 디렉토리 활용)를 가집니다.
+## 🔍 4. Module & API/MCP Specification
 
-#### `pkg/wiki`
-- **`Deploy(reportContent string) error`**: 
-  - Wiki 저장소 클론 실패 시, 설정된 `DeployMode`에 따라 분기 처리합니다.
-- **`deployToSourceRepoDocs(reportContent string) error`**: (Mode B 전용)
-  - 현재 프로젝트 내 `docs/` 디렉토리를 생성합니다.
-  - `docs/Home.md` 파일을 생성하고 내용을 작성합니다.
-  - `git add`, `git commit`, `git push origin HEAD`를 순차적으로 실행하여 문서를 자동 반영합니다.
+### 4.1. MCP Tool Definitions
+When running in `--mcp-server` mode, the following tools are exposed via JSON-RPC 2.0:
 
-### 4.2. CLI 플래그 (Flags)
-| 플래그 | 별칭 | 설명 |
+| Tool Name | Parameters | Description |
 | :--- | :--- | :--- |
-| `-mcp-server` | - | MCP Server 모드로 실행 (Stdio 기반) |
-| `-lang` | `-language` | 문서 출력 언어 설정 (예: `ko`, `en`) |
-| `-mode` | `-deploy-mode` | 배포 모드 설정 (`A` 또는 `B`/`repo-docs`) |
+| `git_diff_analyzer` | None | Returns a summary of changes and the list of files modified in the recent commit. |
+| `filesystem_reader` | `path` (string) | Reads the content of a specific file within the repository. |
+| `read_file` | `path`, `start_line`, `end_line` | Reads a specific range of lines from a file. |
+| `code_search` | `query` (string) | Executes a regex/symbol search across the codebase using `git grep`. |
+| `duckduckgo_search`| `query` (string) | Performs a live web search to fetch technical documentation context. |
 
-## 🔄 5. CI/CD & 자동화 파이프라인 (CI/CD Pipeline)
+### 4.2. CLI Flags
+| Flag | Alias | Description |
+| :--- | :--- | :--- |
+| `--mcp-server` | - | Switches execution to Stdio MCP Server mode. |
+| `--lang` | `--language` | Specifies the target language for the generated report. |
+| `--mode` | `--deploy-mode`| Sets deployment strategy: `A` (Wiki) or `B` (Repo `docs/`). |
+
+## 🔄 5. CI/CD & Automation Pipelines
 
 ### 5.1. GitHub Actions (`.github/workflows/auto-docs.yml`)
-- **트리거**: `push` 이벤트.
-- **주요 단계**:
-  1. 소스 및 환경 설정.
-  2. `auto-docs` 실행 (Secret `GEMINI_API_KEY`, `WIKI_REPO_URL` 연동).
-  3. `DEPLOY_MODE` 환경 변수를 통해 배포 전략 결정.
+- **Trigger**: `push` events on `main` or `master` branches.
+- **Permissions**: Requires `contents: write` to allow the `GITHUB_TOKEN` to push to the Wiki repository.
+- **Workflow**:
+  1. Checkouts full history (`fetch-depth: 0`) to enable diff analysis.
+  2. Uses the `Mireu-Lab/auto-docs@v1` composite action.
+  3. Automatically passes secrets (`GEMINI_API_KEY`, `GITHUB_TOKEN`) to the runner.
 
 ### 5.2. GitLab CI (`.gitlab-ci.yml`)
-- **스테이지**: `test` $\rightarrow$ `build-container` $\rightarrow$ `generate-docs` $\rightarrow$ `deploy`.
-- **특징**: Runner 환경에서 Docker를 사용하여 격리된 문서 생성 및 배포 수행.
+- **Stages**: `test` $\rightarrow$ `build-container` $\rightarrow$ `generate-docs`.
+- **Workflow**:
+  1. **Test**: Runs Go unit tests in a `golang:1.26-alpine` environment.
+  2. **Build**: Builds a Docker image and pushes it to the GitLab Container Registry.
+  3. **Generate**: Pulls the latest image and runs it via `docker run`, passing environment variables such as `CI_JOB_TOKEN` and `WIKI_REPO_URL`.
 
-## 🛠️ 6. 문제 해결 및 FAQ (Troubleshooting & FAQ)
+## 🛠️ 6. Troubleshooting & FAQ
 
 > [!WARNING]
-> **Mode B 실행 시 Git 권한 문제**
-> Mode B(`repo-docs`)를 사용하여 소스 저장소에 직접 커밋하려면, CI 환경(GitHub Actions/GitLab CI)에서 사용하는 계정이 해당 저장소에 **Write 권한**을 가지고 있어야 합니다. 권한이 없을 경우 `git push` 단계에서 오류가 발생합니다.
+> **Git Push Permission Denied (Mode B)**
+> When using `DEPLOY_MODE=B`, the CI runner must have write permissions to the source repository. In GitHub Actions, ensure the `GITHUB_TOKEN` has `contents: write` permissions. In GitLab, ensure the `PROJECT_ACCESS_TOKEN` or `GITLAB_TOKEN` has sufficient scopes.
 
 > [!TIP]
-> **Wiki 저장소가 없는 경우의 대응**
-> 만약 GitHub Wiki 페이지를 한 번도 생성하지 않았다면 `WIKI_REPO_URL` 접근 시 `Repository not found` 오류가 발생합니다. 이때 `DEPLOY_MODE=B`를 설정하면 문서를 코드 저장소의 `docs/` 폴더에 안전하게 보관할 수 있습니다.
+> **Automated Token Resolution**
+> The `pkg/config` module includes `ResolveWikiRepoURL`. If you provide a standard URL, the system will automatically attempt to inject your `GITHUB_TOKEN` or `GITLAB_TOKEN` into the URL to ensure authenticated Git operations succeed without manual URL construction.
 
-**Q: 문서가 Wiki가 아닌 로컬 폴더(`./wiki_output/`)에만 저장됩니다. 왜 그런가요?**
-A: `WIKI_REPO_URL`이 유효하지 않거나, Wiki 기능이 비활성화되어 있어 `git clone`이 실패했기 때문입니다. 현재 `DEPLOY_MODE`가 `A`라면 로컬 저장이 기본 동작입니다.
+**Q: Why is my documentation appearing in `./wiki_output/` instead of the Wiki?**
+A: This occurs if the `WIKI_REPO_URL` is unreachable or if the deployment fails (e.g., a 404 error). Check your `WIKI_TYPE` and ensure the Wiki Git repository is actually initialized in your project settings.
 
-**Q: `DEPLOY_MODE=B`를 사용했는데도 커밋이 안 됩니다.**
-A: `git config`에 사용자 이름(`GIT_USERNAME`)과 이메일(`GIT_EMAIL`)이 설정되어 있는지 확인하십시오. CI 환경에서는 `GITHUB_ACTOR`나 `GITLAB_USER_LOGIN` 등을 통해 자동 설정되지만, 로컬에서는 직접 환경 변수를 제공해야 할 수 있습니다.
+**Q: Can I use a custom prompt for the AI?**
+A: Yes. You can override the default persona and goal by setting the `GOAL_PROMPT` or `CUSTOM_GOAL_PROMPT` environment variable. This allows you to tailor the documentation style (e.g., "Write as a senior architect" vs "Write as a user manual").
