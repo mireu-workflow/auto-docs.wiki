@@ -1,24 +1,41 @@
-# 🚀 auto-docs v1.0.0-21-gb6553fd (main) User Guide & Technical Specification
+# 🚀 auto-docs v1.0.0-22-g8b40a12 (main) User Guide & Technical Specification
 
 > **[Executive Summary]**: auto-docs is an enterprise-grade AI technical documentation engine that leverages Google Gemini/Gemma 4 and the Model Context Protocol (MCP) to automatically analyze source code and Git diffs, generating and deploying comprehensive technical manuals to GitHub/GitLab Wikis or repository documentation folders.
 > 
-> * **Project Version**: `v1.0.0-21-gb6553fd`
+> * **Project Version**: `v1.0.0-22-g8b40a12`
 > * **Target Branch**: `main`
-> * **Last Updated**: 2026-10-31 09:18:56 UTC / 2026-10-31 18:18:56 KST
+> * **Last Updated**: 2026-10-31 09:23:30 UTC / 2026-10-31 18:23:30 KST
 
-## 📖 1. Overview & Key Features
-- **Project Overview**: The system automates the tedious process of keeping technical documentation in sync with code changes. By integrating with CI/CD pipelines, it inspects every commit, enriches the context via live web search (DuckDuckGo), and produces high-quality Markdown documentation that respects existing content through incremental reconciliation.
-- **Key Features**:
-  - **Dual Deployment Modes**: 
-    - **Mode A (Wiki-only)**: Targets the dedicated Git repository of a GitHub/GitLab Wiki.
-    - **Mode B (Repo-docs)**: Automatically commits and pushes documentation to the `docs/Home.md` path within the source repository, providing a reliable fallback if Wikis are uninitialized.
-  - **MCP (Model Context Protocol) Integration**: Operates as a standard JSON-RPC 2.0 Stdio server, allowing AI agents (like Claude Desktop or IDE-based agents) to use `auto-docs` as a tool for code analysis, file reading, and web searching.
-  - **Incremental Context Reconciliation**: Unlike standard generators that overwrite files, this system fetches the existing `Home.md` from the Wiki first, ensuring that previous documentation context is maintained and updated rather than replaced.
-  - **Live Web Enrichment**: Uses DuckDuckGo search to pull the latest technical context regarding frameworks and libraries used in the diff, ensuring documentation is contextually accurate.
+## 🎯 1. Program Intent & Implementation Purpose (프로그램 의도 및 구현 목적)
+- **Design Intent & Background Motivation (프로그램의 의도)**:
+  - **Problem Statement**: Traditional documentation often suffers from "documentation drift," where the codebase evolves rapidly while manuals remain static, leading to technical debt and developer confusion.
+  - **Motivation**: To bridge the gap between code changes and documentation by introducing an AI-driven, automated pipeline. By utilizing the Model Context Protocol (MCP), the system not only generates documentation but also provides an intelligent interface for AI agents to "understand" the codebase through standardized tools.
+- **Implementation Objectives & Goals (구현 목적)**:
+  - **Zero-Touch Documentation**: Achieve a seamless CI/CD integration where every significant commit triggers an updated, high-quality technical manual.
+  - **Contextual Intelligence**: Utilize live web search (DuckDuckGo) and existing Wiki context to ensure documentation is not just a summary of diffs, but a contextually enriched guide.
+  - **Standardized Tooling**: Implement the Model Context Protocol (MCP) to allow LLMs (like Claude or Gemini) to interact with the repository as a structured toolset.
+  - **Target Audience**: DevOps engineers, software architects, and open-source maintainers seeking automated maintenance of project knowledge bases.
 
-## 🏗️ 2. System Architecture & Workflow
+## 🚀 2. Implemented Features & Core Capabilities (구현 기능 명세)
+- **Core Implemented Features (주요 구현 기능)**:
+  - **AI-Driven Synthesis**: Uses advanced LLMs (Gemini/Gemma 4) to interpret Git diffs, source code snippets, and web search results into structured Markdown.
+  - **Dual-Mode Deployment**:
+    - **Mode A (Wiki-only)**: Direct Git transport to GitHub/GitLab Wiki repositories.
+    - **Mode B (Repo-docs)**: Automatic commits to the `docs/Home.md` path within the primary source repository.
+  - **Incremental Reconciliation**: Intelligent fetching of existing Wiki content to ensure that new documentation supplements rather than overwrites historical context.
+  - **MCP Toolset**: Provides a JSON-RPC 2.0 Stdio server that exposes repository intelligence (diffs, file reading, searching) to AI agents.
+- **Feature Matrix & Supported Platforms**:
 
-### 2.1. Architecture Diagram
+| Feature | GitHub | GitLab | Local CLI | MCP Server |
+| :--- | :---: | :---: | :---: | :---: |
+| **Wiki Deployment** | ✅ | ✅ | ❌ | ❌ |
+| **Repo-Docs (Mode B)** | ✅ | ✅ | ✅ | ❌ |
+| **Incremental Update** | ✅ | ✅ | ✅ | ❌ |
+| **AI Agent Tooling** | ❌ | ❌ | ❌ | ✅ |
+| **Web Search Enrichment**| ✅ | ✅ | ✅ | ✅ |
+
+## 🏗️ 3. System Architecture & Workflow (시스템 아키텍처 및 워크플로우)
+- **Architecture Diagram**:
 ```mermaid
 flowchart TD
     subgraph Trigger_Layer [Trigger & Interface]
@@ -46,124 +63,118 @@ flowchart TD
     end
 ```
 
-### 2.2. Core Components
-- **Agent (`pkg/agent`)**: The orchestrator of the AI lifecycle. It handles prompt construction, manages the Gemini API interaction, and implements the `cleanReportOutput` logic to ensure pure Markdown is returned.
-- **Analyzer (`pkg/analyzer`)**: Responsible for deep code inspection. It extracts Git diffs, reads source file contents, and summarizes project metadata.
-- **MCP Orchestrator & Server (`pkg/mcp`, `pkg/mcpserver`)**: Implements the Model Context Protocol. It exposes the system's capabilities (search, read, diff) as standardized tools for LLM consumers.
-- **Wiki Deployer (`pkg/wiki`)**: Manages the complexities of Git transport. It handles authentication token injection (e.g., converting `gitlab-ci-token` to `oauth2` with a PAT) and decides whether to push to a remote Wiki or the local repository.
-- **Searcher (`pkg/searcher`)**: A specialized module for real-time web querying via DuckDuckGo to supplement the LLM's internal knowledge.
+- **Core Components**:
+  - **Agent (`pkg/agent`)**: Manages the AI lifecycle, prompt construction (including the complex "Goal & Persona" instructions), and ensures the output is cleaned of non-Markdown chatter.
+  - **Analyzer (`pkg/analyzer`)**: Extracts the delta between Git commits, reads relevant source file contents, and gathers project metadata.
+  - **MCP Orchestrator (`pkg/mcp`)**: Bridges the system capabilities with the Model Context Protocol, allowing remote agents to call local repository functions.
+  - **Wiki Deployer (`pkg/wiki`)**: Handles the complexities of Git-over-HTTPS, including token injection and authentication management for both GitHub and GitLab.
+  - **Searcher (`pkg/searcher`)**: A live enrichment module that queries DuckDuckGo to pull real-time technical context related to the code being analyzed.
 
-## ⚡ 3. Quick Start Guide
-
-### 3.1. Prerequisites
+## ⚡ 4. Practical Usage & Scenarios (활용 및 사용 방법)
+### 4.1. Prerequisites & Environment Setup
 - **Runtime**: Go 1.26+
-- **Containerization**: Docker 24.0+ (for CI/CD and isolated execution)
+- **Containerization**: Docker 24.0+ (recommended for CI/CD isolation)
 - **CLI Tools**: `git`, `gh` (GitHub CLI), or `glab` (GitLab CLI)
-- **API Access**: A valid Google AI Studio / Gemini API Key.
+- **API Access**: A Google AI Studio / Gemini API Key.
 
-### 3.2. Environment Variables & Configurations
+### 4.2. Environment Variables & Configurations
 | Variable | Required | Default | Description |
 | :--- | :---: | :--- | :--- |
 | `GEMINI_API_KEY` | **Yes** | *None* | API key for Google AI Studio / Gemini models. |
 | `WIKI_TYPE` | No | `github` | Target platform: `github` or `gitlab`. |
-| `WIKI_REPO_URL` | No | *Auto-detected* | The Git URL of the Wiki repository. |
-| `DEPLOY_MODE` | No | `A` | `A` for Wiki-only, `B` or `repo-docs` for source repo `docs/`. |
-| `DOCS_LANGUAGE` | No | `en` | Output language (`en`, `ko`, `ja`, `zh`, etc.). |
-| `GEMINI_MODEL` | No | `gemma-4-26b-a4b-it` | The specific Gemini/Gemma model to invoke. |
-| `GITHUB_TOKEN` | No | `${{ github.token }}` | Token for GitHub Wiki deployment. |
-| `GITLAB_TOKEN` | No | *None* | Token for GitLab Wiki/Project deployment. |
+| `DEPLOY_MODE` | No | `A` | `A` (Wiki-only) or `B`/`repo-docs` (Source repo `docs/`). |
+| `DOCS_LANGUAGE` | No | `en` | Target language for output (e.g., `en`, `ko`, `ja`). |
+| `GEMINI_MODEL` | No | `gemma-4-26b-a4b-it` | The specific model identifier to invoke. |
+| `GITHUB_TOKEN` | No | `${{ github.token }}` | Token for GitHub Wiki/Repo write access. |
+| `GITLAB_TOKEN` | No | *None* | Token for GitLab Wiki/Project write access. |
+| `REPO_PATH` | No | `.` | The root directory of the repository to analyze. |
 
-### 3.3. Usage Commands
+### 4.3. Step-by-Step Usage Scenarios (활용 방법 시나리오)
+- **Scenario A: Local CLI Execution**:
+  Manually generate documentation for the current state of the repo.
+  ```bash
+  export GEMINI_API_KEY="your_key"
+  # Generate English docs and push to Wiki (Mode A)
+  go run main.go -lang en -mode A
+  
+  # Generate Korean docs and commit to the local docs/ folder (Mode B)
+  go run main.go -lang ko -mode B
+  ```
 
-#### CLI Execution (Local/Development)
-```bash
-# 1. Set your API Key
-export GEMINI_API_KEY="your_api_key_here"
+- **Scenario B: Container & Docker Execution**:
+  Run in an isolated environment within a CI pipeline.
+  ```bash
+  docker run --rm \
+    -e GEMINI_API_KEY="your_key" \
+    -e DEPLOY_MODE="B" \
+    -v $(pwd):/app/repo \
+    -e REPO_PATH="/app/repo" \
+    registry.gitlab.com/mireu-workflow/auto-docs:latest
+  ```
 
-# 2. Generate default documentation (English, Mode A)
-go run main.go
-
-# 3. Generate documentation in Korean and use Repo-Docs mode
-go run main.go -lang ko -mode B
-```
-
-#### Docker Execution
-```bash
-docker run --rm \
-  -e GEMINI_API_KEY="your_api_key_here" \
-  -e DEPLOY_MODE="B" \
-  -v $(pwd):/app/repo \
-  -e REPO_PATH="/app/repo" \
-  registry.gitlab.com/mireu-workflow/auto-docs:latest
-```
-
-#### MCP Server Mode
-To use `auto-docs` as a tool within Claude Desktop or other MCP-compatible clients:
-```bash
-# Add this to your mcp_config.json
-{
-  "mcpServers": {
-    "auto-docs": {
-      "command": "/path/to/auto-docs-binary",
-      "args": ["--mcp-server"],
-      "env": {
-        "REPO_PATH": "/your/project/path",
-        "GEMINI_API_KEY": "your_key"
+- **Scenario C: Stdio MCP Server Integration**:
+  Connect `auto-docs` to an AI client like Claude Desktop.
+  ```json
+  // mcp_config.json
+  {
+    "mcpServers": {
+      "auto-docs": {
+        "command": "/usr/local/bin/auto-docs",
+        "args": ["--mcp-server"],
+        "env": {
+          "REPO_PATH": "/path/to/your/project",
+          "GEMINI_API_KEY": "your_key"
+        }
       }
     }
   }
-}
-```
+  ```
 
-## 🔍 4. Module & API/MCP Specification
+- **Scenario D: Automated CI/CD Ops Pipeline**:
+  - **GitHub**: Use `.github/workflows/auto-docs.yml` to trigger on `push` to `main`. The workflow uses `contents: write` permissions to push to the Wiki.
+  - **GitLab**: Use `.gitlab-ci.yml` to build the Docker image and run the `generate-docs` stage using the `CI_JOB_TOKEN`.
 
-### 4.1. MCP Tool Definitions
-When running in `--mcp-server` mode, the following tools are exposed via JSON-RPC 2.0:
+## 🔍 5. Module & API/MCP Specification (상세 모듈 및 명세)
+### 5.1. MCP Tool Definitions
+When running in `--mcp-server` mode, the following JSON-RPC tools are available:
 
 | Tool Name | Parameters | Description |
 | :--- | :--- | :--- |
-| `git_diff_analyzer` | None | Returns a summary of changes and the list of files modified in the recent commit. |
-| `filesystem_reader` | `path` (string) | Reads the content of a specific file within the repository. |
-| `read_file` | `path`, `start_line`, `end_line` | Reads a specific range of lines from a file. |
-| `code_search` | `query` (string) | Executes a regex/symbol search across the codebase using `git grep`. |
-| `duckduckgo_search`| `query` (string) | Performs a live web search to fetch technical documentation context. |
+| `git_diff_analyzer` | None | Returns a high-level summary of the most recent Git changes. |
+| `filesystem_reader` | `path` (string) | Reads the full content of a specific file in the repo. |
+| `read_file` | `path`, `start_line`, `end_line` | Performs partial file reading for efficient context window usage. |
+| `code_search` | `query` (string) | Executes a `git grep` across the codebase for symbol/regex search. |
+| `duckduckgo_search`| `query` (string) | Fetches live technical documentation from the web. |
 
-### 4.2. CLI Flags
+### 5.2. CLI Flags Reference
 | Flag | Alias | Description |
 | :--- | :--- | :--- |
-| `--mcp-server` | - | Switches execution to Stdio MCP Server mode. |
-| `--lang` | `--language` | Specifies the target language for the generated report. |
-| `--mode` | `--deploy-mode`| Sets deployment strategy: `A` (Wiki) or `B` (Repo `docs/`). |
+| `--mcp-server` | - | Switches execution mode to MCP Stdio Server. |
+| `--lang` | `--language` | Specifies output language (e.g., `en`, `ko`). |
+| `--mode` | `--deploy-mode`| Deployment strategy: `A` (Wiki) or `B` (Repo `docs/`). |
 
-## 🔄 5. CI/CD & Automation Pipelines
+## 🔄 6. CI/CD & Automation Pipelines (CI/CD 파이프라인)
+- **GitHub Actions (`.github/workflows/auto-docs.yml`)**:
+  - **Trigger**: `push` events on `main` or `master`.
+  - **Security**: Uses `GITHUB_TOKEN` for automated authentication. Requires `contents: write` permission for the Wiki repository.
+  - **Process**: Checkouts full history $\rightarrow$ Analyzes Diffs $\rightarrow$ Invokes AI $\rightarrow$ Pushes to Wiki.
 
-### 5.1. GitHub Actions (`.github/workflows/auto-docs.yml`)
-- **Trigger**: `push` events on `main` or `master` branches.
-- **Permissions**: Requires `contents: write` to allow the `GITHUB_TOKEN` to push to the Wiki repository.
-- **Workflow**:
-  1. Checkouts full history (`fetch-depth: 0`) to enable diff analysis.
-  2. Uses the `Mireu-Lab/auto-docs@v1` composite action.
-  3. Automatically passes secrets (`GEMINI_API_KEY`, `GITHUB_TOKEN`) to the runner.
+- **GitLab CI (`.gitlab-ci.yml`)**:
+  - **Stages**: `test` $\rightarrow$ `build-container` $\rightarrow$ `generate-docs`.
+  - **Runner**: Optimized for Docker-in-Docker or environments with Docker access.
+  - **Process**: Validates code with Go tests $\rightarrow$ Builds image $\rightarrow$ Executes containerized documentation generation.
 
-### 5.2. GitLab CI (`.gitlab-ci.yml`)
-- **Stages**: `test` $\rightarrow$ `build-container` $\rightarrow$ `generate-docs`.
-- **Workflow**:
-  1. **Test**: Runs Go unit tests in a `golang:1.26-alpine` environment.
-  2. **Build**: Builds a Docker image and pushes it to the GitLab Container Registry.
-  3. **Generate**: Pulls the latest image and runs it via `docker run`, passing environment variables such as `CI_JOB_TOKEN` and `WIKI_REPO_URL`.
-
-## 🛠️ 6. Troubleshooting & FAQ
-
-> [!WARNING]
-> **Git Push Permission Denied (Mode B)**
-> When using `DEPLOY_MODE=B`, the CI runner must have write permissions to the source repository. In GitHub Actions, ensure the `GITHUB_TOKEN` has `contents: write` permissions. In GitLab, ensure the `PROJECT_ACCESS_TOKEN` or `GITLAB_TOKEN` has sufficient scopes.
+## 🛠️ 7. Troubleshooting & FAQ (문제 해결 및 FAQ)
 
 > [!TIP]
-> **Automated Token Resolution**
-> The `pkg/config` module includes `ResolveWikiRepoURL`. If you provide a standard URL, the system will automatically attempt to inject your `GITHUB_TOKEN` or `GITLAB_TOKEN` into the URL to ensure authenticated Git operations succeed without manual URL construction.
+> If you are running locally and seeing no changes in the Wiki, ensure your `WIKI_REPO_URL` is correctly pointing to the `.wiki.git` endpoint of your repository.
 
-**Q: Why is my documentation appearing in `./wiki_output/` instead of the Wiki?**
-A: This occurs if the `WIKI_REPO_URL` is unreachable or if the deployment fails (e.g., a 404 error). Check your `WIKI_TYPE` and ensure the Wiki Git repository is actually initialized in your project settings.
+> [!WARNING]
+> **HTTP 403 Forbidden**: This usually indicates that the `GITHUB_TOKEN` or `GITLAB_TOKEN` lacks "Write" permissions for the Wiki repository. For GitHub, ensure the Workflow permissions are set to "Read and Write" in Repository Settings.
 
-**Q: Can I use a custom prompt for the AI?**
-A: Yes. You can override the default persona and goal by setting the `GOAL_PROMPT` or `CUSTOM_GOAL_PROMPT` environment variable. This allows you to tailor the documentation style (e.g., "Write as a senior architect" vs "Write as a user manual").
+- **Q: Why is the AI output sometimes generic?**
+  - **A**: Ensure your `GEMINI_API_KEY` is valid and that the `REPO_PATH` contains a valid `.git` directory. The quality of the report depends heavily on the richness of the `git diff` provided.
+- **Q: How can I change the AI's persona?**
+  - **A**: Use the `CUSTOM_GOAL_PROMPT` environment variable to provide a new system instruction to the agent.
+- **Q: Can I support languages other than English?**
+  - **A**: Yes, use the `-lang <iso_code>` flag. The system supports any language the underlying LLM is capable of generating.
